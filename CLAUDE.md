@@ -10,16 +10,20 @@ Run everything from the project root in Git Bash. There is NO system `python`: a
 | Task | Command |
 |---|---|
 | Install / sync | `uv sync` (gate form: `uv sync --locked`) |
-| Run (interactive, asks Meera) | `uv run python process_claims.py` |
-| Run with piped answers | `printf 'approve\nreject\n' \| uv run python process_claims.py` |
-| Run leaving escalations open | `printf 'skip\nskip\n' \| uv run python process_claims.py` |
-| Rule tests (no key needed) | `uv run python -m unittest -v test_rules` |
-| Check final results | `uv run python check_results.py --replies` |
-| Check before Meera's review | `uv run python check_results.py --before-review --replies` |
+| Run (interactive, asks Meera) | `uv run python main.py` |
+| Run with piped answers | `printf 'approve\nreject\n' \| uv run python main.py` |
+| Run leaving escalations open | `printf 'skip\nskip\n' \| uv run python main.py` |
+| Rule tests (no key needed) | `uv run python -m unittest discover -v tests` |
+| Check final results | `uv run python -m scripts.check_results --replies` |
+| Check before Meera's review | `uv run python -m scripts.check_results --before-review --replies` |
 | Lint / format / typecheck | none installed. Adding a tool needs the user's approval |
 
-**Gate:** `uv run python -m unittest -v test_rules` must pass before any step is done. From step 3 on (real key in
-`.env`), the piped run followed by `uv run python check_results.py` with that step's flags must also pass.
+**Gate:** `uv run python -m unittest discover -v tests` must pass before any step is done (from step 2). From step 3 on
+(real key in `.env`), the piped run followed by `uv run python -m scripts.check_results` with that step's flags must
+also pass.
+
+**Blueprint paths:** the blueprint was written for a single `process_claims.py`. The project was later restructured
+(see "Where things live"); when following a blueprint step, put each piece of code in the file that owns it here.
 
 Python version: `.python-version`. Dependency versions: `pyproject.toml` + `uv.lock`. Read them; never guess.
 
@@ -36,23 +40,36 @@ Python 3.13 via uv · LangGraph (StateGraph, interrupt, InMemorySaver) · Gemini
 `Command(resume=answers)`, same `thread_id`) → `draft_replies` (Gemini words replies) → rows collected →
 `results.csv`. That is 3 hops at most: main → graph.invoke → node.
 
-**Where things live.** One file, top to bottom: imports → `load_dotenv()` → logging → CONSTANTS → DATA SHAPES →
-LOADERS → NODES → GRAPH → MAIN.
+**Where things live.** One job per file:
+
+| File | Job |
+|---|---|
+| `main.py` | Entry point: `load_dotenv()`, logging setup, load data, run the graph per email, write `results.csv` |
+| `claims_desk/config.py` | Constants only: paths, SOP thresholds, columns, decisions, exit codes |
+| `claims_desk/models.py` | Data shapes: ClaimFacts, EmailExtraction, DraftReply, ClaimState |
+| `claims_desk/data.py` | CSV loaders: `load_shipments`, `load_past_decisions` |
+| `claims_desk/rules.py` | `decide_claims`: the SOP rule ladder. Every decision is made here |
+| `claims_desk/nodes.py` | Other graph steps: `parse_email`, `extract_claims`, `manager_review`, `draft_replies` |
+| `claims_desk/graph.py` | `build_graph`: wires the steps together |
+| `tests/test_rules.py` | Rule tests with hand-written facts (no key) |
+| `scripts/check_results.py` | Compares `results.csv` with the expected decisions |
 
 | Concern | Single source of truth |
 |---|---|
-| SOP thresholds, paths, columns, exit codes, prompts | CONSTANTS at the top of `process_claims.py` |
-| Data shapes (ClaimFacts, EmailExtraction, DraftReply, ClaimState) | DATA SHAPES in `process_claims.py` |
-| Every decision | `decide_claims` (only `manager_review` may change one, to record Meera's answer) |
-| Expected results for the 15 sample emails | `EXPECTED_FINAL` / `BEFORE_REVIEW_OVERRIDES` in `check_results.py` |
+| SOP thresholds, paths, columns, exit codes, prompts | `claims_desk/config.py` |
+| Data shapes | `claims_desk/models.py` |
+| Every decision | `decide_claims` in `claims_desk/rules.py` (only `manager_review` may change one, to record Meera's answer) |
+| Expected results for the 15 sample emails | `EXPECTED_FINAL` / `BEFORE_REVIEW_OVERRIDES` in `scripts/check_results.py` |
 | Inputs (read-only) | `Interview Kit - FDE/` |
 | Secrets and model id | `.env` (template: `.env.example`) |
 
 ## Code rules (the user's rules, all checkable)
 
-1. Flat structure. No new top-level folders, and no package directories, without asking the user.
+1. Simple, proper structure: code split by responsibility, one job per file (table above), at most 2 folder
+   levels, no `utils`/`helpers` grab-bags. No new top-level folders without asking the user.
 2. Max 2–3 call hops from entry to logic: `main` → `graph.invoke` → node.
-3. Rule of three: no helper function or new file unless the logic is used in 3+ places. Prefer one longer readable file.
+3. Rule of three for helper functions: no helper unless the logic is used in 3+ places. Files are split by
+   responsibility, not by reuse.
 4. No pass-through wrappers.
 5. Plain `if`/`for`. No clever one-liners, chained ternaries, or reduce-inside-map.
 6. Descriptive plain names. Pass data explicitly through state and arguments. No globals, no hidden context.
@@ -60,8 +77,8 @@ LOADERS → NODES → GRAPH → MAIN.
 8. `try/except` only at real boundaries: Gemini calls, file I/O, terminal input. Never empty; always log what
    failed and surface it (exit code or a visible fallback row).
 9. Delete dead code immediately. No commented-out code.
-10. Data shapes are defined in one place: DATA SHAPES at the top of `process_claims.py`.
-11. Important numbers are named constants at the top (`CLAIM_WINDOW_DAYS`, `APPROVAL_LIMIT_INR`, exit codes).
+10. Data shapes are defined in one place: `claims_desk/models.py`.
+11. Important numbers are named constants in `claims_desk/config.py` (`CLAIM_WINDOW_DAYS`, `APPROVAL_LIMIT_INR`, exit codes).
 12. Logs: concise plain English at milestones. No raw object or token dumps. Never log the API key.
 13. Before coding a feature: a 3–5 bullet plan (files + data flow). After coding: name the entry point to read.
 14. One feature at a time. Follow the build order in `blueprints/routemax-claims-desk-blueprint.md` section 9.

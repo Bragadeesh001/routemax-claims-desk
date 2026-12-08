@@ -1,16 +1,16 @@
 """Checks results.csv against the decisions the written SOP requires for the 15 sample emails.
 
-Usage, from the project root:
-  uv run python check_results.py                    final decisions, after Meera approves C06 and rejects C13
-  uv run python check_results.py --before-review    C06 and C13 still escalated
-  uv run python check_results.py --replies          also require a non-empty draft_reply on every row
+Usage, from the project root (run with -m so the claims_desk package is importable):
+  uv run python -m scripts.check_results                    final decisions, after Meera approves C06 and rejects C13
+  uv run python -m scripts.check_results --before-review    C06 and C13 still escalated
+  uv run python -m scripts.check_results --replies          also require a non-empty draft_reply on every row
 """
 
 import argparse
 import csv
 import sys
 
-from process_claims import DECISIONS, RESULT_COLUMNS, RESULTS_CSV
+from claims_desk.config import DECISIONS, RESULT_COLUMNS, RESULTS_CSV
 
 EXPECTED_FINAL = {
     ("C01", "SHP-1001"): ("approve", 18000),

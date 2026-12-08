@@ -9,6 +9,25 @@
 
 **How to read this document.** Everything a builder needs is here. The build order is §9 (6 steps). Before step 1, write every fenced file in §19 to the path written above it, then run §10's Bootstrap. Resume is manual: find the highest `step-0N-*` git tag and continue with the next step.
 
+> **Structure change (after step 1, 2026-12-08).** The user replaced "one long file" with "simple, proper structure, one job per file". The code below still shows a single `process_claims.py`; when building, place each piece in its owning file and adjust the commands:
+>
+> | Blueprint says | Project now uses |
+> |---|---|
+> | CONSTANTS in `process_claims.py` | `claims_desk/config.py` |
+> | DATA SHAPES | `claims_desk/models.py` |
+> | LOADERS | `claims_desk/data.py` |
+> | `decide_claims` | `claims_desk/rules.py` |
+> | `parse_email`, `extract_claims`, `manager_review`, `draft_replies` | `claims_desk/nodes.py` |
+> | GRAPH (`build_graph`, `route_after_decide`) | `claims_desk/graph.py` |
+> | `main()`, `load_dotenv()`, logging setup | `main.py` |
+> | `test_rules.py` | `tests/test_rules.py` |
+> | `check_results.py` | `scripts/check_results.py` |
+> | `uv run python process_claims.py` | `uv run python main.py` |
+> | `uv run python -m unittest -v test_rules` | `uv run python -m unittest discover -v tests` |
+> | `uv run python check_results.py ...` | `uv run python -m scripts.check_results ...` |
+>
+> `CLAUDE.md` is the source of truth for where code lives.
+
 ---
 
 ## 1. Project Overview & Non-Goals

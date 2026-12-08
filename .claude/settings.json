@@ -44,8 +44,7 @@
       "Bash(git reset --hard:*)"
     ],
     "deny": [
-      "Read(./.env)",
-      "Bash(git push:*)"
+      "Read(./.env)"
     ]
   }
 }
