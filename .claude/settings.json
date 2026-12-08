@@ -1,0 +1,51 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(set -e)",
+      "Bash(test:*)",
+      "Bash(git init -b main)",
+      "Bash(git config user.email:*)",
+      "Bash(git config user.name:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git add -A)",
+      "Bash(git commit:*)",
+      "Bash(git tag:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git rev-list:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git check-ignore:*)",
+      "Bash(git --version)",
+      "Bash(uv --version)",
+      "Bash(uv sync)",
+      "Bash(uv sync --locked)",
+      "Bash(cp .env.example .env)",
+      "Bash(uv run python --version)",
+      "Bash(uv run python process_claims.py)",
+      "Bash(uv run python process_claims.py:*)",
+      "Bash(GEMINI_API_KEY=your-key-here uv run python process_claims.py:*)",
+      "Bash(cd blueprints)",
+      "Bash(uv run python ../process_claims.py)",
+      "Bash(uv run python -m unittest -v test_rules)",
+      "Bash(uv run python check_results.py)",
+      "Bash(uv run python check_results.py:*)",
+      "Bash(printf:*)",
+      "Bash(rm -f results.csv)",
+      "Bash(grep:*)",
+      "Bash(tail:*)",
+      "Bash(wc:*)"
+    ],
+    "ask": [
+      "Bash(uv add:*)",
+      "Bash(uv remove:*)",
+      "Bash(uv pip:*)",
+      "Bash(pip:*)",
+      "Bash(git reset --hard:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Bash(git push:*)"
+    ]
+  }
+}

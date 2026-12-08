@@ -1,0 +1,5 @@
+.venv/
+.env
+results.csv
+__pycache__/
+.claude/settings.local.json
