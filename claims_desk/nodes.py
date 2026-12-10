@@ -1,9 +1,10 @@
-"""Graph steps other than the SOP decision: reading the email, extracting facts and wording replies with Gemini."""
+"""Graph steps other than the SOP decision: reading the email, extracting facts, Meera's review, and wording replies."""
 
 import logging
 import os
 
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langgraph.types import interrupt
 
 from claims_desk.config import EXTRACTION_INSTRUCTIONS, REPLY_INSTRUCTIONS
 from claims_desk.models import ClaimState, DraftReply, EmailExtraction
@@ -57,6 +58,47 @@ def extract_claims(state: ClaimState) -> dict:
         claims.append(claim)
     logger.info("Read %s: %d claim(s)", claim_id, len(claims))
     return {"claims": claims, "extraction_error": False}
+
+
+def manager_review(state: ClaimState) -> dict:
+    escalated_rows = []
+    for row in state["rows"]:
+        if row["decision"] == "escalate":
+            escalated_rows.append(row)
+    # The graph pauses here; on resume LangGraph re-runs this node and interrupt() returns Meera's answers.
+    answers = interrupt(escalated_rows)
+
+    updated_rows = []
+    answer_index = 0
+    for row in state["rows"]:
+        if row["decision"] != "escalate":
+            updated_rows.append(row)
+            continue
+        answer = answers[answer_index].strip().lower()
+        answer_index += 1
+        updated_row = dict(row)
+        amount = row["approved_amount_inr"]
+        # An unreadable email is escalated with Rs 0, so there is nothing to approve on it.
+        if answer == "approve" and amount > 0:
+            updated_row["decision"] = "approve"
+            updated_row["reason"] = row["reason"] + " Approved by Meera."
+        elif answer == "reject":
+            updated_row["decision"] = "reject"
+            updated_row["approved_amount_inr"] = 0
+            updated_row["reason"] = row["reason"] + " Rejected by Meera."
+        elif answer.isascii() and answer.isdigit() and 0 < int(answer) <= amount:
+            updated_row["decision"] = "approve"
+            updated_row["approved_amount_inr"] = int(answer)
+            updated_row["reason"] = row["reason"] + f" Approved by Meera at Rs {int(answer):,}."
+        else:
+            # Only logged: the reason feeds the customer reply, so what Meera typed must not end up in it.
+            logger.warning("Meera's answer '%s' for %s was not applied; it stays escalated.", answer, row["claim_id"])
+        logger.info(
+            "After Meera's review %s %s: %s %d",
+            row["claim_id"], row["shipment_id"], updated_row["decision"], updated_row["approved_amount_inr"],
+        )
+        updated_rows.append(updated_row)
+    return {"rows": updated_rows}
 
 
 def draft_replies(state: ClaimState) -> dict:

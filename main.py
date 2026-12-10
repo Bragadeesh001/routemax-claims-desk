@@ -6,6 +6,7 @@ import os
 import sys
 
 from dotenv import load_dotenv
+from langgraph.types import Command
 
 from claims_desk.config import (
     API_KEY_PLACEHOLDER,
@@ -13,6 +14,7 @@ from claims_desk.config import (
     EMAILS_DIR,
     EXIT_FILE_ERROR,
     EXIT_MISSING_SETTING,
+    EXIT_NO_ANSWER,
     RESULT_COLUMNS,
     RESULTS_CSV,
 )
@@ -64,7 +66,20 @@ def main() -> None:
             "shipments_by_id": shipments_by_id,
             "past_by_shipment": past_by_shipment,
         }
-        result = graph.invoke(initial_state)
+        config = {"configurable": {"thread_id": claim_id}}
+        result = graph.invoke(initial_state, config=config)
+        while "__interrupt__" in result:
+            escalated_rows = result["__interrupt__"][0].value
+            answers = []
+            for row in escalated_rows:
+                print(f"{row['claim_id']} {row['shipment_id']} ({row['customer']}): Rs {row['approved_amount_inr']:,}. {row['reason']}")
+                try:
+                    answer = input(f"Meera, approve / reject / amount for {row['claim_id']}: ")
+                except EOFError:
+                    logger.error("No answer from Meera for %s; stopping.", row["claim_id"])
+                    sys.exit(EXIT_NO_ANSWER)
+                answers.append(answer)
+            result = graph.invoke(Command(resume=answers), config=config)
         all_rows.extend(result["rows"])
 
     try:

@@ -16,6 +16,7 @@ DECISIONS = ("approve", "reject", "need_info", "escalate", "duplicate", "not_a_c
 # Exit codes start at 3 so a handled failure is never confused with Python's own crash code 1.
 EXIT_FILE_ERROR = 3
 EXIT_MISSING_SETTING = 4
+EXIT_NO_ANSWER = 5
 
 API_KEY_PLACEHOLDER = "your-key-here"
 
