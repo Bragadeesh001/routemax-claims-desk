@@ -1,12 +1,12 @@
-"""Graph steps other than the SOP decision: reading the email, extracting facts with Gemini, and (later) review and replies."""
+"""Graph steps other than the SOP decision: reading the email, extracting facts and wording replies with Gemini."""
 
 import logging
 import os
 
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from claims_desk.config import EXTRACTION_INSTRUCTIONS
-from claims_desk.models import ClaimState, EmailExtraction
+from claims_desk.config import EXTRACTION_INSTRUCTIONS, REPLY_INSTRUCTIONS
+from claims_desk.models import ClaimState, DraftReply, EmailExtraction
 
 logger = logging.getLogger("claims")
 
@@ -57,3 +57,40 @@ def extract_claims(state: ClaimState) -> dict:
         claims.append(claim)
     logger.info("Read %s: %d claim(s)", claim_id, len(claims))
     return {"claims": claims, "extraction_error": False}
+
+
+def draft_replies(state: ClaimState) -> dict:
+    updated_rows = []
+    for row in state["rows"]:
+        customer = row["customer"]
+        if customer == "":
+            customer = "Customer"
+        facts = (
+            f"Customer: {customer}\n"
+            f"Claim id: {row['claim_id']}\n"
+            f"Shipment id: {row['shipment_id']}\n"
+            f"Decision: {row['decision']}\n"
+            f"Reason: {row['reason']}"
+        )
+        # Only approvals carry an amount line, so the model cannot present an unapproved figure as approved.
+        if row["decision"] == "approve":
+            facts += f"\nAmount we will pay: Rs {row['approved_amount_inr']:,}"
+        draft = ""
+        try:
+            model = ChatGoogleGenerativeAI(model=os.environ["GEMINI_MODEL"], api_key=os.environ["GEMINI_API_KEY"])
+            reply = model.with_structured_output(DraftReply).invoke(f"{REPLY_INSTRUCTIONS}\n\n{facts}")
+            if reply is not None:
+                draft = reply.reply.strip()
+        except Exception as error:
+            logger.error("Gemini reply drafting failed for %s %s: %s", row["claim_id"], row["shipment_id"], error)
+        if draft == "":
+            logger.warning("Using the template reply for %s %s", row["claim_id"], row["shipment_id"])
+            draft = (
+                f"Dear {customer}, regarding your claim {row['claim_id']} for shipment {row['shipment_id']}: "
+                f"our decision is {row['decision']}. {row['reason']} Regards, RouteMax Claims Team"
+            )
+        updated_row = dict(row)
+        updated_row["draft_reply"] = draft
+        updated_rows.append(updated_row)
+    logger.info("Drafted %d reply(s) for %s", len(updated_rows), state["claim_id"])
+    return {"rows": updated_rows}

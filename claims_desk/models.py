@@ -19,6 +19,10 @@ class EmailExtraction(BaseModel):
     claims: list[ClaimFacts] = Field(description="One item per shipment number mentioned in the email.")
 
 
+class DraftReply(BaseModel):
+    reply: str = Field(description="The full reply email body, 3 to 5 sentences, signed RouteMax Claims Team.")
+
+
 class ClaimState(TypedDict):
     claim_id: str
     raw_text: str

@@ -53,7 +53,7 @@ def decide_claims(state: ClaimState) -> dict:
             reason = f"Already decided as {past['claim_id']} ({past['decision']}): {past['notes']}"
         elif shipment is None:
             decision = "need_info"
-            reason = "Shipment number not found; asked customer to confirm it."
+            reason = "Shipment number not found; the correct number is needed."
         else:
             days = (sent_date - date.fromisoformat(shipment["delivered_date"])).days
             # An image attachment alone is not enough: in C14 the photos belong to only one of the two claims.
@@ -69,7 +69,7 @@ def decide_claims(state: ClaimState) -> dict:
             capped_note = ""
             if payable < claim["amount_inr"]:
                 capped_note = (
-                    f" Claimed Rs {claim['amount_inr']:,} was capped at the declared value of Rs {declared_value:,}."
+                    f" Claimed Rs {claim['amount_inr']:,} was capped at the declared value of Rs {declared_value:,}, the most that can be paid."
                 )
 
             if days > CLAIM_WINDOW_DAYS:
@@ -86,7 +86,7 @@ def decide_claims(state: ClaimState) -> dict:
                 reason = f"POD confirms full count ({received} of {pieces_shipped})."
             elif claim_type == "damage" and not has_photos:
                 decision = "need_info"
-                reason = "No photos of the damage received; asked customer to send them."
+                reason = "No photos of the damage received; photos are needed to decide."
             elif payable > APPROVAL_LIMIT_INR:
                 decision = "escalate"
                 amount = payable
